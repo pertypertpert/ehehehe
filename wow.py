@@ -5,19 +5,20 @@ import pygame
 
 pi=np.pi
 data, sr= sf.read("aud.mp3",dtype="int16")
-data=data
-if len(data[0])==2:
-    a=np.hsplit(data,2)
-    #left channel
-    l=a[0].flatten()
+
+def audio_from_channel(channel:np.ndarray,max_amplitude_begin,max_amplitude_end):
+
+    if max_amplitude_end<max_amplitude_begin:
+        raise ValueError
+    
+    l=channel.flatten()
     sigfftl=np.fft.rfft(l)
     sigfftfreql=np.fft.rfftfreq(len(l),d=1/sr)
 
     #smooth cutoff generator
-    cutoff_begin=800
-    max_amplitude_begin=1000
-    max_amplitude_end=1500
-    cutoff_end=1700
+    ar=max_amplitude_end-max_amplitude_begin
+    cutoff_begin=max(max_amplitude_begin-ar/10,0)
+    cutoff_end=max_amplitude_end+ar/10
 
     mask=np.zeros(len(sigfftfreql))
     smootheningindices=(sigfftfreql>=cutoff_begin) & (sigfftfreql<max_amplitude_begin)
@@ -34,8 +35,15 @@ if len(data[0])==2:
     peak=np.max(np.abs(laudsig))
 
     laudsignorm=laudsig/peak
+    return laudsignorm
 
-    sf.write("eheh.wav",laudsignorm,sr)
+if len(data[0])==2:
+    a=np.hsplit(data,2)
+    
+    laudsignorm=audio_from_channel(a[0],30,600)
+    raudsignorm=audio_from_channel(a[1],30,600)
+    audsig=np.column_stack((laudsignorm,raudsignorm))
+    sf.write("eheh.wav",audsig,sr)
 
 
 
