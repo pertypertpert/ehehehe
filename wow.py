@@ -22,12 +22,14 @@ def audio_from_channel(channel:np.ndarray,max_amplitude_begin,max_amplitude_end)
 
     h=hash(l.tobytes())
     if str(h) in storedffts:
-        sigfftl=storedffts[str(h)]["transform"]
-        sigfftfreql=storedffts[str(h)]["freq"]
+        sigfftl=storedffts[str(h)]["transform"].copy()
+        sigfftfreql=storedffts[str(h)]["freq"].copy()
     else:
-        sigfftl=np.fft.rfft(l)
-        sigfftfreql=np.fft.rfftfreq(len(l),d=1/sr)
-        storedffts[str(h)]={"transform":sigfftl,"freq":sigfftfreql}
+        a=np.fft.rfft(l)
+        afreq=np.fft.rfftfreq(len(l),d=1/sr)
+        storedffts[str(h)]={"transform":a,"freq":afreq}
+        sigfftfreql=afreq.copy()
+        sigfftl=a.copy()
 
     #smooth cutoff generator
     ar=max_amplitude_end-max_amplitude_begin
@@ -54,12 +56,16 @@ def audio_from_channel(channel:np.ndarray,max_amplitude_begin,max_amplitude_end)
 def gendivs(n):
     global sr
     l=[]
-    sig=np.fft.rfftfreq(int(len(data)/2),1/sr)
-    divs=math.floor(((sig==1700)-sig[0])/n)
+    a=np.hsplit(data,2)
+    sig=np.fft.rfftfreq(len(a[0]),1/sr)
+    n1=np.searchsorted(sig,1000)
+    print(n1)
+    divs=math.floor((sig[n1]-sig[0])/n)
     valprev=sig[0]
     for i in range(n):
         l.append((valprev,valprev+divs))
         valprev+=divs
+    print(l)
     return l
 
 def genaudir(divs:list,lchannel,rchannel):
@@ -84,6 +90,8 @@ if len(data[0])==2:
     divs=gendivs(10)
     genaudir(divs,a[0],a[1])
     #sf.write("eheh.wav",audsig,sr)
+else:
+    print("please input stereo audio")
 
 
 
