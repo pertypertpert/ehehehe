@@ -11,6 +11,8 @@ data, sr= sf.read("aud.mp3",dtype="int16")
 
 #globals (for audio_from_channel)
 storedffts=dict()
+left=0
+right=0
 
 def audio_from_channel(channel:np.ndarray,max_amplitude_begin,max_amplitude_end):
 
@@ -58,7 +60,7 @@ def gendivs(n):
     l=[]
     a=np.hsplit(data,2)
     sig=np.fft.rfftfreq(len(a[0]),1/sr)
-    n1=np.searchsorted(sig,1000)
+    n1=np.searchsorted(sig,3000)
     print(n1)
     divs=math.floor((sig[n1]-sig[0])/n)
     valprev=sig[0]
@@ -68,30 +70,62 @@ def gendivs(n):
     print(l)
     return l
 
-def genaudir(divs:list,lchannel,rchannel):
-    def divgen_worker(info):
-        pass
+def divgen_worker(div):
+    global left,right
+    l,r=audio_from_channel(left,div[0],div[1]),audio_from_channel(right,div[0],div[1])
+    audsig=np.column_stack((l,r))
+    sf.write(f"tempo//{divs.index(div)}.wav",audsig,sr)
+
+
+def genaudir(divs:list):
     global sr
+
     if Path("tempo").exists():
         shutil.rmtree("tempo")
     Path("tempo").mkdir()
 
+    runningthreads=[]
     for div in divs:
-        l,r=audio_from_channel(lchannel,div[0],div[1]),audio_from_channel(rchannel,div[0],div[1])
-        audsig=np.column_stack((l,r))
-        sf.write(f"tempo//{divs.index(div)}.wav",audsig,sr)
+        t=Thread(target=divgen_worker,args=(div,))
+        runningthreads.append(t)
+        t.start()
+    for thread in runningthreads:
+        thread.join()
 
 
 
 
 if len(data[0])==2:
     a=np.hsplit(data,2)
-    #audsig=np.column_stack((laudsignorm,raudsignorm))
-    divs=gendivs(10)
-    genaudir(divs,a[0],a[1])
-    #sf.write("eheh.wav",audsig,sr)
+    n=10
+    divs=gendivs(n)
+    left=a[0]
+    right=a[1]
+    genaudir(divs)
 else:
     print("please input stereo audio")
+
+
+win=pygame.display.set_mode((900,500))
+run=True
+
+#to play audio files
+pygame.mixer.init()
+
+channels=[]
+for i in range(n):
+    channels.append(pygame.mixer.Sound(f"tempo//{i}.wav"))
+
+for auds in channels:
+    auds:pygame.mixer.Sound
+    auds.play()
+
+
+while run:
+    for event in pygame.event.get():
+        if event.type==pygame.QUIT:
+            run=False
+pygame.quit()
 
 
 
