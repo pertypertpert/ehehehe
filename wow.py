@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 from threading import Thread
 import pygame
+import ui_elements
 
 pi=np.pi
 data, sr= sf.read("aud.mp3",dtype="int16")
@@ -126,6 +127,7 @@ while run:
         if event.type==pygame.QUIT:
             run=False
 pygame.quit()
+shutil.rmtree("tempo")
 
 
 
