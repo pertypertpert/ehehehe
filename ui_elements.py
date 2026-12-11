@@ -25,17 +25,17 @@ if __name__=="__main__":
     win=pygame.display.set_mode((900,500))
     run=True
 
-    a=Slider(win,(50,50),(100,300))
+    sl=Slider(win,(50,50),(100,300))
     while run:
         for event in pygame.event.get():
             if event.type==pygame.QUIT:
                 run=False
         m=pygame.mouse.get_pressed()
         if m[0]:
-            a.touching()
+            sl.touching()
         win.fill((0,0,0))
-        a.draw()
-        print(a.retval())
+        sl.draw()
+        print(sl.retval())
         pygame.display.update()
 
     pygame.quit()

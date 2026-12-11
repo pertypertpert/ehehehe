@@ -61,7 +61,7 @@ def gendivs(n):
     l=[]
     a=np.hsplit(data,2)
     sig=np.fft.rfftfreq(len(a[0]),1/sr)
-    n1=np.searchsorted(sig,3000)
+    n1=np.searchsorted(sig,10000)
     print(n1)
     divs=math.floor((sig[n1]-sig[0])/n)
     valprev=sig[0]
@@ -117,15 +117,35 @@ channels=[]
 for i in range(n):
     channels.append(pygame.mixer.Sound(f"tempo//{i}.wav"))
 
+audls=[]
 for auds in channels:
     auds:pygame.mixer.Sound
     auds.play()
+    audls.append(auds)
 
+
+xax=10
+sliderlist=[]
+for div in divs:
+    a=ui_elements.Slider(win,(xax,100),(50,300))
+    sliderlist.append(a)
+    xax+=100
 
 while run:
     for event in pygame.event.get():
         if event.type==pygame.QUIT:
             run=False
+    win.fill((0,0,0))
+    m=pygame.mouse.get_pressed()
+    for i in range(len(sliderlist)):
+        slider:ui_elements.Slider=sliderlist[i]
+        slider.draw()
+        if m[0]:
+            slider.touching()
+        rv=slider.retval()
+        audls[i].set_volume(rv)
+    pygame.display.update()
+
 pygame.quit()
 shutil.rmtree("tempo")
 
