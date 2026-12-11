@@ -9,11 +9,27 @@ import ui_elements
 
 pi=np.pi
 data, sr= sf.read("aud.mp3",dtype="int16")
+win=pygame.display.set_mode((900,500))
+run=True
 
-#globals (for audio_from_channel)
+#inits
+pygame.font.init()
+f=pygame.font.SysFont("Verdana",100)
+
+
+#globals
 storedffts=dict()
 left=0
 right=0
+audls=[]
+channels=[]
+sliderlist=[]
+
+#standby screen
+win.fill((255,0,0))
+txt=f.render("Please Stand By",True,(255,255,255))
+win.blit(txt,(100,100))
+pygame.display.update()
 
 def audio_from_channel(channel:np.ndarray,max_amplitude_begin,max_amplitude_end):
 
@@ -49,12 +65,9 @@ def audio_from_channel(channel:np.ndarray,max_amplitude_begin,max_amplitude_end)
     smootheningindices=(sigfftfreql>=max_amplitude_begin) & (sigfftfreql<=max_amplitude_end)
     mask[smootheningindices]=1
     sigfftl*=mask
-
-    laudsig=np.fft.irfft(sigfftl)
-    peak=np.max(np.abs(laudsig))
-
-    laudsignorm=laudsig/peak
-    return laudsignorm
+    small=sigfftl[0:np.searchsorted(sigfftfreql,cutoff_end)]
+    laudsig=np.fft.irfft(small,n=len(channel)).astype(np.int16)
+    return laudsig
 
 def gendivs(n):
     global sr
@@ -71,11 +84,11 @@ def gendivs(n):
     print(l)
     return l
 
-def divgen_worker(div):
+def divgen_worker(div,divindex):
     global left,right
     l,r=audio_from_channel(left,div[0],div[1]),audio_from_channel(right,div[0],div[1])
     audsig=np.column_stack((l,r))
-    sf.write(f"tempo//{divs.index(div)}.wav",audsig,sr)
+    np.save(f"tempo//{divindex}",audsig)
 
 
 def genaudir(divs:list):
@@ -84,21 +97,41 @@ def genaudir(divs:list):
     if Path("tempo").exists():
         shutil.rmtree("tempo")
     Path("tempo").mkdir()
-
+    firstdiv=True
     runningthreads=[]
-    for div in divs:
-        t=Thread(target=divgen_worker,args=(div,))
-        runningthreads.append(t)
-        t.start()
+    for i in range(len(divs)):
+        #build cache with first div
+        div=divs[i]
+        if firstdiv:
+            divgen_worker(div,0)
+            firstdiv=False
+        else:
+            t=Thread(target=divgen_worker,args=(div,i,))
+            runningthreads.append(t)
+            t.start()
     for thread in runningthreads:
         thread.join()
 
+def mixer_build():
+    pygame.mixer.init(frequency=sr)
+    for i in range(n):
+        channels.append(pygame.sndarray.make_sound(np.load(f"tempo//{i}.npy")))
+    for auds in channels:
+        auds:pygame.mixer.Sound
+        auds.play()
+        audls.append(auds)
 
+def ui_init():
+    xax=10
+    for div in divs:
+        a=ui_elements.Slider(win,(xax,10),(20,300))
+        sliderlist.append(a)
+        xax+=30
 
 
 if len(data[0])==2:
     a=np.hsplit(data,2)
-    n=10
+    n=20
     divs=gendivs(n)
     left=a[0]
     right=a[1]
@@ -106,30 +139,8 @@ if len(data[0])==2:
 else:
     print("please input stereo audio")
 
-
-win=pygame.display.set_mode((900,500))
-run=True
-
-#to play audio files
-pygame.mixer.init()
-
-channels=[]
-for i in range(n):
-    channels.append(pygame.mixer.Sound(f"tempo//{i}.wav"))
-
-audls=[]
-for auds in channels:
-    auds:pygame.mixer.Sound
-    auds.play()
-    audls.append(auds)
-
-
-xax=10
-sliderlist=[]
-for div in divs:
-    a=ui_elements.Slider(win,(xax,100),(50,300))
-    sliderlist.append(a)
-    xax+=100
+mixer_build()
+ui_init()
 
 while run:
     for event in pygame.event.get():
