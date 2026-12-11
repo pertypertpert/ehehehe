@@ -23,12 +23,13 @@ left=0
 right=0
 audls=[]
 channels=[]
+drawlist=[]
 sliderlist=[]
 
 #standby screen
 win.fill((255,0,0))
 txt=f.render("Please Stand By",True,(255,255,255))
-win.blit(txt,(100,100))
+win.blit(txt,(50,100))
 pygame.display.update()
 
 def audio_from_channel(channel:np.ndarray,max_amplitude_begin,max_amplitude_end):
@@ -88,7 +89,7 @@ def divgen_worker(div,divindex):
     global left,right
     l,r=audio_from_channel(left,div[0],div[1]),audio_from_channel(right,div[0],div[1])
     audsig=np.column_stack((l,r))
-    np.save(f"tempo//{divindex}",audsig)
+    #np.save(f"tempo//{divindex}",audsig)
 
 
 def genaudir(divs:list):
@@ -123,15 +124,20 @@ def mixer_build():
 
 def ui_init():
     xax=10
-    for div in divs:
+    f=pygame.font.SysFont("Verdana",8)
+    for i in range(len(divs)):
         a=ui_elements.Slider(win,(xax,10),(20,300))
+        r=f.render(f"{int(divs[i][0])}",True,(0,255,0))
+        r2=f.render(f"{int(divs[i][1])}",True,(0,255,0))
+        drawlist.append((r,(xax,310)))
+        drawlist.append((r2,(xax,320)))
         sliderlist.append(a)
         xax+=30
 
 
 if len(data[0])==2:
     a=np.hsplit(data,2)
-    n=20
+    n=25
     divs=gendivs(n)
     left=a[0]
     right=a[1]
@@ -148,6 +154,8 @@ while run:
             run=False
     win.fill((0,0,0))
     m=pygame.mouse.get_pressed()
+    for drawable in drawlist:
+        win.blit(drawable[0],drawable[1])
     for i in range(len(sliderlist)):
         slider:ui_elements.Slider=sliderlist[i]
         slider.draw()
