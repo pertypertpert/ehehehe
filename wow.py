@@ -21,6 +21,8 @@ f=pygame.font.SysFont("Verdana",100)
 storedffts=dict()
 left=0
 right=0
+segleft=0
+segright=0
 audls=[]
 channels=[]
 drawlist=[]
@@ -67,7 +69,7 @@ def audio_from_channel(channel:np.ndarray,max_amplitude_begin,max_amplitude_end)
     mask[smootheningindices]=1
     sigfftl*=mask
     small=sigfftl[0:np.searchsorted(sigfftfreql,cutoff_end)]
-    laudsig=np.fft.irfft(small,n=len(channel)).astype(np.int16)
+    laudsig=np.fft.irfft(small,len(channel)).astype(np.int16)
     return laudsig
 
 def gendivs(n):
@@ -85,11 +87,17 @@ def gendivs(n):
     print(l)
     return l
 
+
+def segment(s1,s2):
+    if s2>(len(left)-1):
+        return (left[s1:len(left)-1],right[s1:len(right)-1])
+    return (left[s1:s2],right[s1:s2])
+
 def divgen_worker(div,divindex):
-    global left,right
-    l,r=audio_from_channel(left,div[0],div[1]),audio_from_channel(right,div[0],div[1])
+    global segleft,segright
+    l,r=audio_from_channel(segleft,div[0],div[1]),audio_from_channel(segright,div[0],div[1])
     audsig=np.column_stack((l,r))
-    #np.save(f"tempo//{divindex}",audsig)
+    np.save(f"tempo//{divindex}",audsig)
 
 
 def genaudir(divs:list):
@@ -141,6 +149,9 @@ if len(data[0])==2:
     divs=gendivs(n)
     left=a[0]
     right=a[1]
+    seg=segment(0,sr*20)
+    segleft=seg[0]
+    segright=seg[1]
     genaudir(divs)
 else:
     print("please input stereo audio")
