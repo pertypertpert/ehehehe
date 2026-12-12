@@ -89,18 +89,46 @@ def gendivs(n):
 
 
 def segment(s1,s2):
-    if s2>(len(left)-1):
-        return (left[s1:len(left)-1],right[s1:len(right)-1])
-    return (left[s1:s2],right[s1:s2])
+    #Builds segment with 100ms leading/trailing leeway
+    leeway=int(0.1*sr)
+    typ=0
+    if s2+leeway>len(left)-1:
+        l,r=left[s1-leeway:len(left)-1],right[s1-leeway:len(right)-1]
+        typ=1
+    elif s1==0:
+        l,r=left[s1:s2+leeway],right[s1:s2+leeway]
+        typ=2
+    else:
+        l,r=left[s1-leeway:s2+leeway],right[s1-leeway:s2+leeway]
+        typ=3
 
-def divgen_worker(div,divindex):
-    global segleft,segright
+    #r2 for opening curve
+    r2=np.sin(((np.arange(leeway).astype(np.float32))/leeway)*(np.pi/2))
+    r2=np.pad(r2,(0,len(l)-leeway),constant_values=1)
+    r2=r2.reshape(-1,1)
+
+    #r3 for closing curve
+    r3=np.cos((np.arange(leeway).astype(np.float32)/leeway)*(np.pi/2))
+    r3=np.pad(r3,(len(l)-leeway,0),constant_values=1)
+    r3=r3.reshape(-1,1)
+    print(r3.shape,l.shape)
+
+    #choosing values
+    if typ==1:
+        l,r=l*r2,r*r2
+    if typ==2:
+        l,r=l*r3,r*r3
+    if typ==3:
+        l,r=l*r2*r3,r*r2*r3
+    return (l,r)
+
+def divgen_worker(div,divindex,segleft,segright):
     l,r=audio_from_channel(segleft,div[0],div[1]),audio_from_channel(segright,div[0],div[1])
     audsig=np.column_stack((l,r))
     np.save(f"tempo//{divindex}",audsig)
 
 
-def genaudir(divs:list):
+def genaudir(divs:list,segleft,segright):
     global sr
 
     if Path("tempo").exists():
@@ -110,12 +138,13 @@ def genaudir(divs:list):
     runningthreads=[]
     for i in range(len(divs)):
         #build cache with first div
+        #The lion doesn't concern himself with thread safety
         div=divs[i]
         if firstdiv:
-            divgen_worker(div,0)
+            divgen_worker(div,0,segleft,segright)
             firstdiv=False
         else:
-            t=Thread(target=divgen_worker,args=(div,i,))
+            t=Thread(target=divgen_worker,args=(div,i,segleft,segright,))
             runningthreads.append(t)
             t.start()
     for thread in runningthreads:
@@ -149,10 +178,12 @@ if len(data[0])==2:
     divs=gendivs(n)
     left=a[0]
     right=a[1]
-    seg=segment(0,sr*20)
+    segstart=0
+    segend=sr*20
+    seg=segment(segstart,segend)
     segleft=seg[0]
     segright=seg[1]
-    genaudir(divs)
+    genaudir(divs,segleft,segright)
 else:
     print("please input stereo audio")
 
