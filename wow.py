@@ -21,9 +21,11 @@ f=pygame.font.SysFont("Verdana",100)
 #globals
 storedffts=dict()
 fn=0
+stream=None
 n=25
 left=0
 right=0
+firstbuild=True
 segleft=0
 segright=0
 audls=[]
@@ -91,7 +93,6 @@ def gendivs(n):
     print(l)
     return l
 
-
 def segment(s1,s2):
     #Builds segment with 100ms leading/trailing leeway
     leeway=int(0.1*sr)
@@ -139,20 +140,28 @@ def genaudir(divs:list,segleft,segright):
         shutil.rmtree("tempo")
     Path("tempo").mkdir()
     firstdiv=True
-    runningthreads=[]
-    for i in range(len(divs)):
-        #build cache with first div
-        #The lion doesn't concern himself with thread safety
-        div=divs[i]
-        if firstdiv:
-            divgen_worker(div,0,segleft,segright)
-            firstdiv=False
-        else:
-            t=Thread(target=divgen_worker,args=(div,i,segleft,segright,))
-            runningthreads.append(t)
-            t.start()
-    for thread in runningthreads:
-        thread.join()
+    if firstbuild:
+        runningthreads=[]
+        for i in range(len(divs)):
+            #build cache with first div
+            #The lion doesn't concern himself with thread safety
+            div=divs[i]
+            if firstdiv:
+                divgen_worker(div,0,segleft,segright)
+                firstdiv=False
+            else:
+                t=Thread(target=divgen_worker,args=(div,i,segleft,segright,))
+                runningthreads.append(t)
+                t.start()
+        for thread in runningthreads:
+            thread.join()
+    else:
+        #Revert to slower but safer segment generation once initial seggen is complete
+        #The lion was forced to care about thread safety :(
+        for i in range(len(divs)):
+            div=divs[i]
+            divgen_worker(div,i,segleft,segright)
+
 
 def callback(outdata,frames,time,status):
     global fn
@@ -165,13 +174,21 @@ def callback(outdata,frames,time,status):
 
 
 def mixer_build():
+    global firstbuild,stream
     for i in range(n):
         a=np.load(f"tempo//{i}.npy").astype(np.float32)
         ma=np.max(a)
         a=a/ma
-        channels.append(a)
-    stream=sd.OutputStream(samplerate=sr,blocksize=512,channels=2,callback=callback,dtype='float32')
-    stream.start()
+        if firstbuild:
+            channels.append(a)
+        else:
+            r=channels[i].shape[0]
+            paddeda=np.pad(a,((r,0),(0,0)),constant_values=0)
+            paddedc=np.pad(channels[i],((0,len(a)),(0,0)),constant_values=0)
+            channels[i] = paddeda + paddedc
+    if firstbuild:
+        stream=sd.OutputStream(samplerate=sr,blocksize=512,channels=2,callback=callback,dtype='float32')
+        stream.start()
 
 def ui_init():
     xax=10
@@ -201,7 +218,14 @@ else:
     print("please input stereo audio")
 
 mixer_build()
+firstbuild=False
 ui_init()
+
+segstart+=sr*20
+segend+=sr*20
+seg=segment(segstart,segend)
+segbuildthread=Thread(target=genaudir,args=(divs,seg[0],seg[1],))
+segbuildthread.start()
 
 while run:
     for event in pygame.event.get():
@@ -218,6 +242,15 @@ while run:
             slider.touching()
         rv=slider.retval()
         amps[i]=rv
+    if not segbuildthread.is_alive():
+        print("segment built!")
+        segstart+=sr*20
+        segend+=sr*20
+        if segstart>data.shape[1]:
+            mixer_build()
+            seg=segment(segstart,segend)
+            segbuildthread=Thread(target=genaudir,args=(divs,seg[0],seg[1],))
+            segbuildthread.start()
     pygame.display.update()
 
 pygame.quit()
