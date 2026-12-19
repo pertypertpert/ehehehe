@@ -236,17 +236,24 @@ while run:
             run=False
     win.fill((0,0,0))
     m=pygame.mouse.get_pressed()
+    mp=pygame.mouse.get_pos()
     for drawable in drawlist:
         win.blit(drawable[0],drawable[1])
+    toc=False
     for i in range(len(sliderlist)):
         slider:ui_elements.Slider=sliderlist[i]
         slider.draw()
         if m[0]:
             t=slider.touching()
             if t:
-                print(f"{int(divs[i][0])}-{int(divs[i][1])}Hz :{int(slider.retval()*100)}")
+                m=(f"{int(divs[i][0])}-{int(divs[i][1])}Hz :{int(slider.retval()*100)}")
+                r=pygame.Rect(mp[0],mp[1],200,100)
+                toc=True
         rv=slider.retval()
         amps[i]=rv
+        if toc:
+            print(m)
+        
     if not segbuildthread.is_alive() and not asb:
         segstart+=sr*20
         segend+=sr*20
