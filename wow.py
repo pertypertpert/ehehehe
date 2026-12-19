@@ -118,7 +118,6 @@ def segment(s1,s2):
     r3=np.cos((np.arange(leeway).astype(np.float32)/leeway)*(np.pi/2))
     r3=np.pad(r3,(len(l)-leeway,0),constant_values=1)
     r3=r3.reshape(-1,1)
-    print(r3.shape,l.shape)
 
     #choosing values
     if typ==1:
@@ -243,11 +242,12 @@ while run:
         slider:ui_elements.Slider=sliderlist[i]
         slider.draw()
         if m[0]:
-            slider.touching()
+            t=slider.touching()
+            if t:
+                print(f"{int(divs[i][0])}-{int(divs[i][1])}Hz :{int(slider.retval()*100)}")
         rv=slider.retval()
         amps[i]=rv
     if not segbuildthread.is_alive() and not asb:
-        print("segment built!")
         segstart+=sr*20
         segend+=sr*20
         if segstart>data.shape[1] and dv<=100:
@@ -255,7 +255,6 @@ while run:
             segbuildthread=Thread(target=genaudir,args=(divs,seg[0],seg[1],))
             segbuildthread.start()
         else:
-            print("All segments built!")
             asb=True
     pygame.display.update()
 

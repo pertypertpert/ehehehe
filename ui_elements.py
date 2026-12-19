@@ -16,6 +16,8 @@ class Slider():
         mp=pygame.mouse.get_pos()
         if self.rec.collidepoint(mp[0],mp[1]):
             self.currval=self.size[1]-(mp[1]-self.y)
+            return True
+        return False
     def retval(self):
         return(self.currval/self.size[1])
 
