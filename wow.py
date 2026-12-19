@@ -10,7 +10,7 @@ import ui_elements
 
 pi=np.pi
 data, sr= sf.read("aud.mp3",dtype="int16")
-win=pygame.display.set_mode((900,500))
+win=pygame.display.set_mode((1500,500))
 run=True
 
 #inits
@@ -22,7 +22,8 @@ f=pygame.font.SysFont("Verdana",100)
 storedffts=dict()
 fn=0
 stream=None
-n=25
+n=60
+dv=0
 left=0
 right=0
 firstbuild=True
@@ -32,6 +33,7 @@ audls=[]
 channels=[]
 drawlist=[]
 sliderlist=[]
+asb=False
 amps=np.ones(n,dtype=np.float32)
 
 #standby screen
@@ -83,7 +85,7 @@ def gendivs(n):
     l=[]
     a=np.hsplit(data,2)
     sig=np.fft.rfftfreq(len(a[0]),1/sr)
-    n1=np.searchsorted(sig,10000)
+    n1=np.searchsorted(sig,18000)
     print(n1)
     divs=math.floor((sig[n1]-sig[0])/n)
     valprev=sig[0]
@@ -161,6 +163,7 @@ def genaudir(divs:list,segleft,segright):
         for i in range(len(divs)):
             div=divs[i]
             divgen_worker(div,i,segleft,segright)
+        mixer_build()
 
 
 def callback(outdata,frames,time,status):
@@ -168,8 +171,7 @@ def callback(outdata,frames,time,status):
     ch=np.zeros((512,2),dtype=np.float32)
     for i in range(len(channels)):
         ch+=(channels[i][fn*512:(fn+1)*512])*amps[i]
-    chm=np.max(ch)
-    outdata[:]=ch/chm
+    outdata[:]=ch
     fn+=1
 
 
@@ -186,6 +188,8 @@ def mixer_build():
             paddeda=np.pad(a,((r,0),(0,0)),constant_values=0)
             paddedc=np.pad(channels[i],((0,len(a)),(0,0)),constant_values=0)
             channels[i] = paddeda + paddedc
+    dv=100*(channels[0].shape[0]/data.shape[0])
+    print(f"a{dv} %")
     if firstbuild:
         stream=sd.OutputStream(samplerate=sr,blocksize=512,channels=2,callback=callback,dtype='float32')
         stream.start()
@@ -194,13 +198,13 @@ def ui_init():
     xax=10
     f=pygame.font.SysFont("Verdana",8)
     for i in range(len(divs)):
-        a=ui_elements.Slider(win,(xax,10),(20,300))
+        a=ui_elements.Slider(win,(xax,10),(10,300))
         r=f.render(f"{int(divs[i][0])}",True,(0,255,0))
         r2=f.render(f"{int(divs[i][1])}",True,(0,255,0))
         drawlist.append((r,(xax,310)))
         drawlist.append((r2,(xax,320)))
         sliderlist.append(a)
-        xax+=30
+        xax+=25
 
 
 if len(data[0])==2:
@@ -242,15 +246,17 @@ while run:
             slider.touching()
         rv=slider.retval()
         amps[i]=rv
-    if not segbuildthread.is_alive():
+    if not segbuildthread.is_alive() and not asb:
         print("segment built!")
         segstart+=sr*20
         segend+=sr*20
-        if segstart>data.shape[1]:
-            mixer_build()
+        if segstart>data.shape[1] and dv<=100:
             seg=segment(segstart,segend)
             segbuildthread=Thread(target=genaudir,args=(divs,seg[0],seg[1],))
             segbuildthread.start()
+        else:
+            print("All segments built!")
+            asb=True
     pygame.display.update()
 
 pygame.quit()
