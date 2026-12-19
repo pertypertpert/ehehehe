@@ -179,14 +179,21 @@ def mixer_build():
     for i in range(n):
         a=np.load(f"tempo//{i}.npy").astype(np.float32)
         ma=np.max(a)
-        a=a/ma
+        if ma>0:
+            a=a/ma
         if firstbuild:
             channels.append(a)
         else:
             r=channels[i].shape[0]
-            paddeda=np.pad(a,((r,0),(0,0)),constant_values=0)
-            paddedc=np.pad(channels[i],((0,len(a)),(0,0)),constant_values=0)
-            channels[i] = paddeda + paddedc
+            leeway_length=int(0.1*sr)
+
+            numv=np.linspace(0,np.pi/2,leeway_length)
+            fadeout=np.cos(numv)
+            fadein=np.sin(numv)
+
+            faded=channels[i][-leeway_length:]*fadeout[:,None]+a[i][:leeway_length]*fadein[:,None]
+            channels[i]=np.concatenate((channels[i][0:-leeway_length],faded,a[leeway_length:]),axis=0)
+
     dv=100*(channels[0].shape[0]/data.shape[0])
     print(f"a{dv} %")
     if firstbuild:
