@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 import shutil
 from threading import Thread
+import sounddevice as sd
 import pygame
 import ui_elements
 
@@ -19,6 +20,8 @@ f=pygame.font.SysFont("Verdana",100)
 
 #globals
 storedffts=dict()
+fn=0
+n=25
 left=0
 right=0
 segleft=0
@@ -27,6 +30,7 @@ audls=[]
 channels=[]
 drawlist=[]
 sliderlist=[]
+amps=np.ones(n,dtype=np.float32)
 
 #standby screen
 win.fill((255,0,0))
@@ -150,14 +154,24 @@ def genaudir(divs:list,segleft,segright):
     for thread in runningthreads:
         thread.join()
 
+def callback(outdata,frames,time,status):
+    global fn
+    ch=np.zeros((512,2),dtype=np.float32)
+    for i in range(len(channels)):
+        ch+=(channels[i][fn*512:(fn+1)*512])*amps[i]
+    chm=np.max(ch)
+    outdata[:]=ch/chm
+    fn+=1
+
+
 def mixer_build():
-    pygame.mixer.init(frequency=sr)
     for i in range(n):
-        channels.append(pygame.sndarray.make_sound(np.load(f"tempo//{i}.npy")))
-    for auds in channels:
-        auds:pygame.mixer.Sound
-        auds.play()
-        audls.append(auds)
+        a=np.load(f"tempo//{i}.npy").astype(np.float32)
+        ma=np.max(a)
+        a=a/ma
+        channels.append(a)
+    stream=sd.OutputStream(samplerate=sr,blocksize=512,channels=2,callback=callback,dtype='float32')
+    stream.start()
 
 def ui_init():
     xax=10
@@ -174,7 +188,6 @@ def ui_init():
 
 if len(data[0])==2:
     a=np.hsplit(data,2)
-    n=25
     divs=gendivs(n)
     left=a[0]
     right=a[1]
@@ -204,7 +217,7 @@ while run:
         if m[0]:
             slider.touching()
         rv=slider.retval()
-        audls[i].set_volume(rv)
+        amps[i]=rv
     pygame.display.update()
 
 pygame.quit()
