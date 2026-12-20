@@ -23,6 +23,7 @@ storedffts=dict()
 fn=0
 stream=None
 n=60
+lrmat=np.array([1,1],dtype=np.float32)
 dv=0
 left=0
 right=0
@@ -169,7 +170,7 @@ def callback(outdata,frames,time,status):
     global fn
     ch=np.zeros((512,2),dtype=np.float32)
     for i in range(len(channels)):
-        ch+=(channels[i][fn*512:(fn+1)*512])*amps[i]
+        ch+=(channels[i][fn*512:(fn+1)*512])*amps[i]*lrmat
     outdata[:]=ch
     fn+=1
 
@@ -229,6 +230,8 @@ else:
 mixer_build()
 firstbuild=False
 ui_init()
+lr=ui_elements.Slider(win,(10,400),(300,50),Horizontal=True)
+lr.currval=150
 
 segstart+=sr*20
 segend+=sr*20
@@ -248,13 +251,25 @@ while run:
     toc=False
     for i in range(len(sliderlist)):
         slider:ui_elements.Slider=sliderlist[i]
+        lr.draw()
         slider.draw()
         if m[0]:
             t=slider.touching()
+            lt=lr.touching()
             if t:
                 m=(f"{int(divs[i][0])}-{int(divs[i][1])}Hz :{int(slider.retval()*100)}")
                 r=pygame.Rect(mp[0],mp[1],200,100)
                 toc=True
+            if lt:
+                rvl=lr.retval()
+                if rvl>0.5:
+                    lrmat[0]=1-rvl
+                    lrmat[1]=rvl
+                else:
+                    lrmat[0]=1-rvl
+                    lrmat[1]=rvl
+                print(lrmat)
+
         rv=slider.retval()
         amps[i]=rv
         if toc:
@@ -263,7 +278,7 @@ while run:
     if not segbuildthread.is_alive() and not asb:
         segstart+=sr*20
         segend+=sr*20
-        if segstart>data.shape[1] and dv<=100:
+        if segstart<=data.shape[0] and dv<=100:
             seg=segment(segstart,segend)
             segbuildthread=Thread(target=genaudir,args=(divs,seg[0],seg[1],))
             segbuildthread.start()
