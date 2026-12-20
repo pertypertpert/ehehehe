@@ -212,8 +212,7 @@ def ui_init():
         sliderlist.append(a)
         xax+=25
 
-
-if len(data[0])==2:
+if data.shape[1]==2:
     a=np.hsplit(data,2)
     divs=gendivs(n)
     left=a[0]
